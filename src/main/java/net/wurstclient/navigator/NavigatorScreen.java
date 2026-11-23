@@ -75,8 +75,8 @@ public abstract class NavigatorScreen extends Screen
 			if(maxScroll == 0)
 				scroll = 0;
 			else
-				scroll = (int)((context.y() - (getScrollbarTop() + 12)) * maxScroll
-					/ getScrollTrack());
+				scroll = (int)((context.y() - (getScrollbarTop() + 12))
+					* maxScroll / getScrollTrack());
 			
 			if(scroll > 0)
 				scroll = 0;

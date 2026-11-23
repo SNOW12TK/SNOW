@@ -588,8 +588,8 @@ public final class NavigatorMainScreen extends NavigatorScreen
 		
 		// name
 		int nameColor = enabled ? ACCENT : gui.getTxtColor();
-		extractor.text(tr, feature.getName(), area.x + 8, area.y + 4,
-			nameColor, false);
+		extractor.text(tr, feature.getName(), area.x + 8, area.y + 4, nameColor,
+			false);
 		
 		// description
 		String desc = feature.getDescription().replace("\n", " ")
