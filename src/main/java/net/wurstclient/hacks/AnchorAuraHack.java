@@ -9,6 +9,8 @@ package net.wurstclient.hacks;
 
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -60,6 +62,20 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 		new CheckboxSetting("Check line of sight",
 			"description.wurst.setting.anchoraura.check_line_of_sight", false);
 	
+	private final CheckboxSetting onlyOwn = new CheckboxSetting(
+		"Only own anchors",
+		"Only charges and detonates anchors that you (or AnchorAura) placed"
+			+ " while this hack was on. It will leave other people's anchors,"
+			+ " natural anchors and your own respawn anchor alone, so it can't"
+			+ " blow you up by accident.",
+		true);
+	
+	private final SliderSetting minDistance = new SliderSetting("Min distance",
+		"AnchorAura will not place, charge or detonate anchors that are closer"
+			+ " to you than this. Explosions still hurt if you stand close to"
+			+ " them, so keep some distance or block the blast with blocks.",
+		3, 0, 6, 0.5, ValueDisplay.DECIMAL.withSuffix(" blocks"));
+	
 	private final FaceTargetSetting faceTarget =
 		FaceTargetSetting.withPacketSpam(this, FaceTarget.OFF);
 	
@@ -72,6 +88,12 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 	private final EntityFilterList entityFilters =
 		AnchorAuraFilterList.create();
 	
+	// anchors that belong to you, with the number of ticks since they were
+	// placed
+	private final HashMap<BlockPos, Integer> ownAnchors = new HashMap<>();
+	private final HashSet<BlockPos> knownAnchors = new HashSet<>();
+	private boolean hasBaseline;
+	
 	public AnchorAuraHack()
 	{
 		super("AnchorAura");
@@ -80,6 +102,8 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 		addSetting(range);
 		addSetting(autoPlace);
 		addSetting(checkLOS);
+		addSetting(onlyOwn);
+		addSetting(minDistance);
 		addSetting(faceTarget);
 		addSetting(swingHand);
 		addSetting(takeItemsFrom);
@@ -90,6 +114,9 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 	@Override
 	protected void onEnable()
 	{
+		ownAnchors.clear();
+		knownAnchors.clear();
+		hasBaseline = false;
 		EVENTS.add(UpdateListener.class, this);
 	}
 	
@@ -107,9 +134,17 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 		{
 			ChatUtils.error("Respawn anchors don't explode in this dimension.");
 			setEnabled(false);
+			return;
 		}
 		
 		ArrayList<BlockPos> anchors = getNearbyAnchors();
+		updateOwnAnchors(anchors);
+		
+		// only touch anchors that you placed yourself and that are not too
+		// close to you
+		if(onlyOwn.isChecked())
+			anchors.removeIf(pos -> !ownAnchors.containsKey(pos));
+		anchors.removeIf(this::tooClose);
 		
 		Map<Boolean, ArrayList<BlockPos>> anchorsByCharge = anchors.stream()
 			.collect(Collectors.partitioningBy(this::isChargedAnchor,
@@ -159,12 +194,14 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 		for(Entity target : targets)
 		{
 			ArrayList<BlockPos> freeBlocks = getFreeBlocksNear(target);
+			freeBlocks.removeIf(this::tooClose);
 			
 			for(BlockPos pos : freeBlocks)
 				if(placeAnchor(pos))
 				{
 					shouldSwing = true;
 					newAnchors.add(pos);
+					ownAnchors.put(pos, 0);
 					
 					// TODO optional speed limit(?)
 					break;
@@ -358,6 +395,36 @@ public final class AnchorAuraHack extends Hack implements UpdateListener
 			.filter(pos -> !targetBB.intersects(new AABB(pos)))
 			.sorted(closestToTarget)
 			.collect(Collectors.toCollection(ArrayList::new));
+	}
+	
+	private void updateOwnAnchors(ArrayList<BlockPos> inRange)
+	{
+		// forget anchors that no longer exist
+		ownAnchors.entrySet().removeIf(entry -> {
+			int age = entry.getValue() + 1;
+			entry.setValue(age);
+			return age > 10
+				&& BlockUtils.getBlock(entry.getKey()) != Blocks.RESPAWN_ANCHOR;
+		});
+		
+		// anchors that you place by hand while this hack is on also count
+		boolean placing = MC.options.keyUse.isDown()
+			&& (MC.player.getMainHandItem().is(Items.RESPAWN_ANCHOR)
+				|| MC.player.getOffhandItem().is(Items.RESPAWN_ANCHOR));
+		if(hasBaseline && placing)
+			for(BlockPos pos : inRange)
+				if(!knownAnchors.contains(pos))
+					ownAnchors.putIfAbsent(pos, 0);
+				
+		knownAnchors.clear();
+		knownAnchors.addAll(inRange);
+		hasBaseline = true;
+	}
+	
+	private boolean tooClose(BlockPos pos)
+	{
+		return MC.player.getEyePosition()
+			.distanceToSqr(Vec3.atCenterOf(pos)) < minDistance.getValueSq();
 	}
 	
 	private boolean isReplaceable(BlockPos pos)
