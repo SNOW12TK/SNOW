@@ -65,6 +65,7 @@ public final class HackList implements UpdateListener
 	public final AutoSwordHack autoSwordHack = new AutoSwordHack();
 	public final AutoToolHack autoToolHack = new AutoToolHack();
 	public final AutoTotemHack autoTotemHack = new AutoTotemHack();
+	public final AutoMaceHack autoMaceHack = new AutoMaceHack();
 	public final AutoWindChargeHack autoWindChargeHack =
 		new AutoWindChargeHack();
 	public final HoverTotemHack hoverTotemHack = new HoverTotemHack();

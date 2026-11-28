@@ -92,6 +92,7 @@
   "description.wurst.hack.autosword": "Automatically uses the best weapon in your hotbar to attack entities.\nTip: This works with Killaura.",
   "description.wurst.hack.autotool": "Automatically equips the fastest applicable tool in your hotbar when you try to break a block.",
   "description.wurst.hack.autototem": "Automatically moves totems of undying to your off-hand.",
+  "description.wurst.hack.automace": "Swaps to a mace and smash-attacks targets while you fall towards them.",
   "description.wurst.hack.autowindcharge": "Throws a wind charge, then switches to your mace when you start falling.",
   "description.wurst.hack.hovertotem": "Moves a totem of undying to your off-hand when you hover over it in your inventory.",
   "description.wurst.hack.autowalk": "Makes you walk automatically.",
